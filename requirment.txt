@@ -1,0 +1,86 @@
+# Task: Allow email sign-up only from trusted email domains
+
+## Background
+Our B2C app lets new users sign up with an email address and a password.
+Bots abuse this. They create many accounts with throwaway email domains,
+for example mailinator.com, yopmail.com and other "10-minute mail" services.
+Some of these domains have more than 1,000 fake accounts in our user table.
+
+We want to accept email sign-up only from domains we trust, such as Gmail, Outlook and Yahoo.
+This is an *allowlist* (only listed domains pass), not a blocklist (only listed domains fail).
+New throwaway domains appear every day, so a blocklist is always out of date.
+
+## The stack
+- Node.js with TypeScript and Express.
+- Request bodies are validated with Joi.
+- Configuration comes from environment variables.
+
+## What to build
+Build a module that answers one question: "Can this email address be used to sign up?"
+Then show how it plugs into an Express sign-up endpoint.
+
+Deliver:
+1. The checking logic, as reusable TypeScript.
+2. A small Express app with POST /signup that takes { email, password }.
+   It returns 400 with a clear error code and message when the domain is not allowed.
+   It does not need a database. Return 201 with the email when sign-up is accepted.
+3. Unit tests (Jest).
+4. A short README: your design, how to change the allowlist, and what you chose not to do and why.
+
+## Requirements
+1. Only new sign-ups are checked. Login and "Sign in with Google/Apple/Facebook" are not affected.
+2. The allowlist must be changeable without changing code.
+3. Support two kinds of entries:
+   - An exact domain, for example gmail.com.
+   - A whole family of domains, for example every university domain that ends in .edu.bd.
+4. Case and spaces must not matter: `  Someone@GMAIL.com ` is a Gmail address.
+5. If the allowlist is missing or empty, the system must behave safely. Decide what "safely" means and explain it.
+6. The error message must tell a real user what to do next.
+
+## Starting allowlist
+
+gmail.com, googlemail.com, yahoo.com, yahoo.co.uk, ymail.com, hotmail.com, outlook.com,
+live.com, msn.com, icloud.com, me.com, aol.com, protonmail.com, proton.me, zoho.com,
+*.edu.bd, *.ac.bd, *.edu, *.gov.bd
+
+Usage data for context: these domains cover about 99% of our existing users.
+About 1.6% of email sign-ups in the last 30 days would have been rejected.
+
+## Hints
+1. *Find the domain correctly.* An email can contain more than one @ in rare valid cases.
+   Which @ separates the local part from the domain?
+2. *Think like an attacker about the wildcard.* If you allow *.edu.bd, try these inputs:
+   du.edu.bd, cse.du.edu.bd, edu.bd.evil.com, fakeedu.bd, edu.bd.
+   Which should pass? A naive endsWith or includes check gets some of them wrong.
+3. *Look for lookalike tricks.* Try a trailing dot (gmail.com.), uppercase, and spaces.
+   Also think about Unicode lookalike characters (for example a Cyrillic "о" in gmail.cоm).
+   You do not need to solve every case. List the ones you handle and the ones you do not.
+4. *Check early.* Some sign-up flows send an OTP email first. A rejected domain must not receive an email.
+   Where in the request flow should the check run?
+5. *Keep the logic pure.* A function that takes (email, allowlist) and returns a boolean is easy to test.
+   Keep Express and environment variables out of it.
+6. *Parse configuration once.* Read and normalise the environment variable once at startup, not on every request.
+7. *Think about the user.* Someone who types gmial.com is not a bot.
+   Optional stretch goal: suggest "Did you mean gmail.com?".
+
+## Resources
+- OWASP Input Validation Cheat Sheet (allowlist vs blocklist, email validation):
+  https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html
+- OWASP Authentication Cheat Sheet:
+  https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+- A community list of disposable email domains (useful as test data, and to see why a blocklist alone fails):
+  https://github.com/disposable-email-domains/disposable-email-domains
+- Public Suffix List (background on how domains are structured):
+  https://publicsuffix.org/
+- RFC 5321 section 4.1.2, the formal syntax of an email address:
+  https://www.rfc-editor.org/rfc/rfc5321#section-4.1.2
+- Express middleware guide: https://expressjs.com/en/guide/writing-middleware.html
+- Joi string.email() and custom validation: https://joi.dev/api/#stringemailoptions
+- Jest getting started: https://jestjs.io/docs/getting-started
+
+## How we will review it
+1. Correctness: the wildcard cases in hint 2 and the normalisation cases in hint 3.
+2. Tests: they cover both normal cases and attack cases.
+3. Design: the pure logic is separate from Express and from configuration.
+4. Safety: the behaviour when the configuration is missing or invalid.
+5. Communication: the README explains the choices and the known gaps.
