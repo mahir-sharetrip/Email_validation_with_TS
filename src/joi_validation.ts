@@ -49,7 +49,10 @@ export const validateSignup:RequestHandler = (req, res, next) => {
   const { error,value } = signupSchema.validate(req.body);
 
   if (error) {
-    return res.status(400).json({ error: error.details[0].message });
+    return res.status(400).json({
+      code: "VALIDATION_ERROR",
+      message: error.details[0].message
+    });
   }
 
   req.body = value;

@@ -31,7 +31,26 @@ function loadAllowList(file: URL): readonly string[] {
 }
 
 // Read once at startup.
-const allowList = loadAllowList(ALLOW_LIST_FILE);
+// Bad rules are left out (and logged) instead of stopping the server.
+// Leaving a rule out of an allowlist can only make it stricter, so this is safe.
+const allowList = loadAllowList(ALLOW_LIST_FILE).filter((rule) => {
+  if (rule.includes("*")) {
+    // A "*" is only allowed as a leading "*."
+    if (!rule.startsWith("*.") || rule.slice(2).includes("*")) {
+      console.error(`Invalid wildcard rule in the allow-list, ignored: ${rule}`);
+      return false;
+    }
+    // A wildcard over a top-level domain (*.com) is too broad.
+    // *.edu is the exception: only real universities can register under .edu.
+    const suffix = rule.slice(2);
+    console.log(suffix);
+    if (!suffix.includes(".") && suffix !== "edu") {
+      console.error(`Unsafe wildcard rule in the allow-list, ignored: ${rule}`);
+      return false;
+    }
+  }
+  return true;
+});
 
 export const emailDomainGuard: RequestHandler = (req, res, next) => {
   try {
@@ -47,14 +66,23 @@ export const emailDomainGuard: RequestHandler = (req, res, next) => {
     const email = req.body?.email;
 
     if (!getDomain(email)) {
-      return res.status(400).json({ error: "Invalid email domain." });
+      return res.status(400).json({
+        code: "INVALID_EMAIL",
+        message: "Enter a valid email address, for example name@gmail.com."
+      });
     }
     if (!isEmailAllowed(email, allowList)) {
-      return res.status(400).json({ error: "Email domain is not allowed." });
+      return res.status(400).json({
+        code: "EMAIL_DOMAIN_NOT_ALLOWED",
+        message: "Please sign up with Gmail, Outlook, Yahoo or your university email."
+      });
     }
     next();
   } catch (error) {
     console.error("email domain check error:", error);
-    return res.status(500).json({ error: "Internal server error." });
+    return res.status(500).json({
+      code: "INTERNAL_ERROR",
+      message: "Something went wrong. Please try again later."
+    });
   }
 };

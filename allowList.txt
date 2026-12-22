@@ -17,3 +17,5 @@ zoho.com
 *.ac.bd
 *.edu
 *.gov.bd
+*.com
+*.com.bd
